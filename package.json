@@ -1,0 +1,27 @@
+{
+  "name": "html-specs",
+  "version": "0.1.0",
+  "description": "Spec-driven build flow: clarify → write specs → open questions → review → build",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "html-specs": "./new.mjs"
+  },
+  "scripts": {
+    "test": "node tests/run-all.mjs",
+    "test:unit": "node tests/util.test.mjs && node tests/multi-screen.test.mjs",
+    "test:e2e": "node tests/e2e.test.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/benclawbot/HTML-specs.git"
+  },
+  "author": "benclawbot",
+  "license": "MIT"
+}
