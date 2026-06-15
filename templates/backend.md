@@ -1,176 +1,134 @@
-# Backend template
+# backend.md — section skeleton for `backend.html`
 
-**Use when:** every build that has a backend (API service, worker, batch job).
-**Sends last** in the final review.
-**Audience:** the engineer implementing the API, the migration, the worker.
+Sent last in the Telegram review. Schema, API contract, data flow, key code, idempotency, failure modes.
 
----
+The produced HTML uses the design system in `spec-style.css` (ivory bg, slate text, clay accent, oat chips, olive success). Inline the CSS in a `<style>` block — the file is self-contained.
 
-## Section skeleton
-
-### 1. Title strip
-`<Backend> · <build-name>`
-
-### 2. Prompt
-Verbatim copy of the original ask.
-
-### 3. Effort
-One line. The estimate and the surfaces it touches. Example: *"~2 weeks · 3 packages · 2 new tables · 1 feature flag"*.
-
-### 4. Surfaces touched
-Bullet list. Each item is a file path or API surface. Be specific.
-
-Example:
-- `services/api/src/trpc/routers/comments.ts` (new)
-- `services/api/src/trpc/routers/tasks.ts` (modified — adds `comments.create` mutation)
-- `packages/db/migrations/0042_comments.sql` (new)
-- `services/realtime/src/channels/task-comments.ts` (new)
-- `packages/notify/src/triggers/mention.ts` (modified)
-
-### 5. Milestones
-Ship in 2–4 vertical slices, each independently reviewable. Each slice:
-- **What ships** (1 line)
-- **What surfaces** (file paths)
-- **What's behind the flag** (always — no user-visible work ships without one in v1)
-
-Example:
+## Required structure
 
 ```
-Week 1 · Mon–Tue
-  Schema & API contract
-  packages/db/migrations/0042_*.sql, services/api/src/trpc/routers/comments.ts
-  Behind flag: task_comments_v1 (no UI yet)
+<header.page-head>
+  <div.eyebrow>BACKEND · {build-name}</div.eyebrow>
+  <h1>{API surface summary — what the backend does, in one sentence}</h1>
+  <div.prompt-box>...original ask...</div.prompt-box>
+</header.page-head>
 
-Week 1 · Wed–Fri
-  Comment thread component + composer (UI)
-  apps/web/src/components/CommentThread.tsx, apps/web/src/components/CommentComposer.tsx
-  Behind flag: task_comments_v1
-```
+<div.summary>                          ← 4 stat cells
+  runtime · schema count · API style · feature flag
+</div.summary>
 
-If the build is too small to slice (one-file change), this section is *"Single PR. No slicing."* Don't fake milestones.
+<section>                              ← 01 Schema
+  <div.sec-head><span.num>01</span><h2>Schema</h2></div.sec-head>
+  <p>Real SQL, with constraints, indexes, and the reasoning behind non-obvious choices called out.</p>
+  <div.code-block>
+    <div.file-label>packages/db/migrations/0042_tasks.sql</div.file-label>
+    <div.code><pre><span class=cm>-- tasks: the core entity</span>
+<span class=kw>CREATE TABLE</span> tasks (
+  id           <span class=kw>UUID PRIMARY KEY DEFAULT</span> gen_random_uuid(),
+  workspace_id <span class=kw>UUID NOT NULL REFERENCES</span> workspaces(id) <span class=kw>ON DELETE CASCADE</span>,
+  external_id  <span class=kw>TEXT</span>,
+  title        <span class=kw>TEXT NOT NULL CHECK</span> (length(title) <span class=kw>BETWEEN</span> 1 <span class=kw>AND</span> 500),
+  status       <span class=kw>task_status NOT NULL DEFAULT</span> <span class=str>'open'</span>,
+  created_at   <span class=kw>TIMESTAMPTZ NOT NULL DEFAULT</span> now(),
+  updated_at   <span class=kw>TIMESTAMPTZ NOT NULL DEFAULT</span> now(),
 
-### 6. Schema & API contract
-
-**6a. Schema.** SQL. Real columns, real types, real constraints. Inline:
-
-```sql
-CREATE TABLE comments (
-  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  task_id         uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  parent_id       uuid REFERENCES comments(id) ON DELETE CASCADE,
-  author_id       uuid NOT NULL REFERENCES users(id),
-  body            text NOT NULL CHECK (length(body) > 0 AND length(body) <= 10000),
-  created_at      timestamptz NOT NULL DEFAULT now(),
-  deleted_at      timestamptz
+  <span class=kw>UNIQUE</span> (workspace_id, external_id)
 );
 
-CREATE INDEX comments_task_id_created_at_idx ON comments (task_id, created_at DESC);
-CREATE INDEX comments_parent_id_idx ON comments (parent_id) WHERE deleted_at IS NULL;
+<span class=kw>CREATE INDEX</span> tasks_workspace_status_idx <span class=kw>ON</span> tasks (workspace_id, status) <span class=kw>WHERE</span> deleted_at <span class=kw>IS NULL</span>;</pre></div.code>
+  </div.code-block>
+</section>
+
+<section>                              ← 02 API contract
+  <div.sec-head><span.num>02</span><h2>API contract</h2></div.sec-head>
+  <p>Each endpoint, its request/response shape, and its error modes.</p>
+  <h3>POST /tasks</h3>
+  <p><strong>Idempotency:</strong> key on <code>(workspace_id, external_id)</code>. Repeat calls with the same external_id return the existing row.</p>
+  <div.code-block>
+    <div.file-label>Request</div.file-label>
+    <div.code><pre>{
+  <span class=str>"title"</span>: <span class=str>"Ship v1"</span>,
+  <span class=str>"external_id"</span>: <span class=str>"jira-1234"</span>
+}</pre></div.code>
+  </div.code-block>
+  <div.code-block>
+    <div.file-label>Response 201</div.file-label>
+    <div.code><pre>{
+  <span class=str>"id"</span>: <span class=str>"01H8..."</span>,
+  <span class=str>"workspace_id"</span>: <span class=str>"01H0..."</span>,
+  <span class=str>"external_id"</span>: <span class=str>"jira-1234"</span>,
+  <span class=str>"title"</span>: <span class=str>"Ship v1"</span>,
+  <span class=str>"status"</span>: <span class=str>"open"</span>,
+  <span class=str>"created_at"</span>: <span class=str>"2026-06-15T..."</span>
+}</pre></div.code>
+  </div.code-block>
+  <table>
+    <thead><tr><th>Status</th><th>When</th><th>Body</th></tr></thead>
+    <tbody>
+      <tr><td>201</td><td>Created (or 200 on idempotent replay)</td><td>the task</td></tr>
+      <tr><td>400</td><td>title missing or &gt;500 chars</td><td>{ error: "title_length", message: "..." }</td></tr>
+      <tr><td>404</td><td>workspace_id not found</td><td>{ error: "workspace_not_found" }</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>                              ← 03 Data flow
+  <div.sec-head><span.num>03</span><h2>Data flow</h2></div.sec-head>
+  <p>One or two flows. Same format as architecture, but focused on the server side: what handler runs, what SQL it issues, what the response shape is.</p>
+  <div.diagram>
+    <pre>...same ASCII conventions as architecture.html data flow...</pre>
+  </div.diagram>
+</section>
+
+<section>                              ← 04 Idempotency
+  <div.sec-head><span.num>04</span><h2>Idempotency</h2></div.sec-head>
+  <p>Which operations are idempotent, on what key, and what a replay returns. This is the single most-tested property of a backend; nail it down before building.</p>
+  <table>
+    <thead><tr><th>Operation</th><th>Idempotency key</th><th>Replay returns</th></tr></thead>
+    <tbody>...</tbody>
+  </table>
+</section>
+
+<section>                              ← 05 Failure modes
+  <div.sec-head><span.num>05</span><h2>Failure modes</h2></div.sec-head>
+  <p>What happens when X breaks. The answer is always concrete: error code, retry behavior, user-visible message.</p>
+  <table>
+    <thead><tr><th>Failure</th><th>Detection</th><th>Response</th><th>Recovery</th></tr></thead>
+    <tbody>
+      <tr><td>Postgres unreachable on write</td><td>connection error</td><td>503 + Retry-After: 30</td><td>client retries with exp backoff capped at 5min</td></tr>
+      ...
+    </tbody>
+  </table>
+</section>
+
+<section>                              ← 06 Key code
+  <div.sec-head><span.num>06</span><h2>Key code</h2></div.sec-head>
+  <p>The two pieces most likely to be done wrong: the migration and the idempotent handler.</p>
+  <div.code-block> for each file </div.code-block>
+</section>
+
+<section>                              ← 07 Decisions
+  <div.sec-head><span.num>07</span><h2>Decisions</h2></div.sec-head>
+  <p>Tradeoffs rejected. (Same table format as architecture.)</p>
+</section>
+
+<section>                              ← 08 Risks
+  <div.sec-head><span.num>08</span><h2>Risks & mitigations</h2></div.sec-head>
+  <div.risks>...same styling...</div.risks>
+</section>
+
+<section>                              ← 09 Open questions
+  <div.sec-head><span.num>09</span><h2>Open questions</h2></div.sec-head>
+  <div.open-q>...</div.open-q>
+</section>
 ```
 
-If the build has no DB changes, this section is *"No schema changes."* Don't make up tables.
+## Hard rules
 
-**6b. API contract.** Real signatures, real error shapes, real status codes.
-
-```typescript
-// tRPC
-comments: router({
-  create: protectedProcedure
-    .input(z.object({
-      taskId: z.string().uuid(),
-      parentId: z.string().uuid().optional(),
-      body: z.string().min(1).max(10000),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      // ...
-    }),
-});
-```
-
-Error shapes (real, not abstract):
-- `400 INVALID_BODY` — body empty, or > 10000 chars
-- `403 NOT_TASK_MEMBER` — user is not a member of the task's workspace
-- `409 THREAD_LOCKED` — task's `comments_locked_at` is set
-- `429 RATE_LIMITED` — user has hit 30 comments/minute
-
-### 7. Data flow
-The critical request path. ASCII. Solid = sync, dashed = async. Same conventions as the architecture spec — this one is the *implementation* view, the architecture one is the *system* view.
-
-### 8. Mockups
-Request/response examples. Real JSON. Error responses too.
-
-```json
-// POST /api/trpc/comments.create
-// Request
-{
-  "taskId": "f8b1...",
-  "body": "Should this go in v1 or v2?"
-}
-
-// Response 201
-{
-  "id": "c4e2...",
-  "taskId": "f8b1...",
-  "parentId": null,
-  "authorId": "u1a3...",
-  "body": "Should this go in v1 or v2?",
-  "createdAt": "2026-06-15T14:23:01.000Z"
-}
-
-// Response 403
-{
-  "error": {
-    "code": "NOT_TASK_MEMBER",
-    "message": "User is not a member of this task's workspace."
-  }
-}
-```
-
-### 9. Key code
-The 1–3 snippets most likely to be done wrong. Each one has:
-- File path
-- The snippet (5–20 lines, no more)
-- One line of "why this is tricky"
-
-Common candidates:
-- Optimistic mutations with temp-id reconciliation
-- Idempotency keys
-- Migrations with soft deletes
-- Read cursor updates (fire-and-forget)
-- Pagination cursor generation
-- Permission checks (centralized vs. scattered)
-
-If the build is straightforward and has no tricky bits, this section is *"No tricky code — direct implementation."* Don't invent complexity.
-
-### 10. Idempotency
-For every mutating endpoint, the spec answers:
-- Is it idempotent? On what key?
-- What happens on retry?
-- What happens on concurrent duplicate requests?
-
-If the endpoint isn't idempotent, that's a design decision worth flagging in Decisions.
-
-### 11. Failure modes
-Same as architecture's Risks & mitigations. Each entry: failure → response. Concrete.
-
-Examples:
-- DB unreachable on write: return 503, client retries with exp backoff capped at 5 min
-- WebSocket fan-out worker down: comments still write to DB; clients fall back to polling at 30s
-- Migration 0042 fails halfway: additive change, no destructive ops, manual rollback is `DROP TABLE comments`
-
-### 12. Decisions
-Format: *Considered: X. Rejected: Y. Chose: Z.* Same rules as architecture's Decisions section.
-
-### 13. Open questions
-Folded into the open-questions loop.
-
----
-
-## Voice rules
-
-- SQL is SQL, not a description of SQL
-- API signatures are real, not "RESTful endpoints"
-- Error shapes are real, not "appropriate error codes"
-- Idempotency is a section, not a sentence
-- Key code is the *hard* code, not the obvious code
-- If a section could be true of any backend, it's not specific enough
+- **SQL is real SQL.** With constraints, indexes, default values, ON DELETE behavior. No `...` placeholders for things that affect correctness.
+- **API responses are real JSON.** No `// task object`. The reader should be able to copy-paste the response shape into a TypeScript type generator and have it work.
+- **Error tables are exhaustive.** Every status code is documented, including the boring 200/201 cases. If a status can occur, it has a row.
+- **Idempotency is its own section** because it spans endpoints. Don't fold it into the API contract — call it out as a property of the system.
+- **Failure modes table** is concrete: detection, response, recovery. No "handle gracefully."
+- **Key code** is two or three snippets, not the whole system. The migration, the handler, and one more. The reader's job is to copy-paste the patterns, not to find them.
+- **Decisions** are post-hoc-justified rejections of alternatives. "Chose Postgres, rejected Mongo, because we need transactions and our data is highly relational."

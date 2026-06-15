@@ -1,90 +1,133 @@
-# Frontend template
+# frontend.md — section skeleton for `frontend.html`
 
-**Use when:** every build that has a frontend (web, mobile, desktop).
-**Sends second** in the final review (after UX-journey, if present).
-**Audience:** the engineer building the UI.
+Sent second in the Telegram review (when ux-journey exists). Component tree, state, tokens, a11y.
 
----
+The produced HTML uses the design system in `spec-style.css` (ivory bg, slate text, clay accent, oat chips, olive success). Inline the CSS in a `<style>` block — the file is self-contained.
 
-## Section skeleton
-
-### 1. Title strip
-`<Frontend> · <build-name>`
-
-### 2. Prompt
-Verbatim copy of the original ask.
-
-### 3. Surfaces touched
-Bullet list. Each item is a file path, route, or component file that this spec changes or creates. One line per item, no prose.
-
-Example:
-- `apps/web/src/routes/boards.$id.tsx` (new)
-- `apps/web/src/components/TaskCard.tsx` (modified — adds comment thread)
-
-### 4. Component tree
-ASCII tree showing parent/child relationships and state ownership. Mark state location with `(local)` `(url)` `(server)` `(cache)`.
+## Required structure
 
 ```
-App
-└── BoardPage
-    ├── BoardHeader        (server: board.title)
-    ├── TaskList           (cache: tasks)
-    │   └── TaskCard      (local: hover, expanded)
-    │       └── CommentThread   (server: comments)
-    └── Sidebar            (local: collapsed)
+<header.page-head>
+  <div.eyebrow>FRONTEND · {build-name}</div.eyebrow>
+  <h1>{Frontend surface summary}</h1>
+  <div.prompt-box>...original ask...</div.prompt-box>
+</header.page-head>
+
+<div.summary>                          ← 4 stat cells
+  framework · surfaces · state model · a11y baseline
+</div.summary>
+
+<section>                              ← 01 Surfaces
+  <div.sec-head><span.num>01</span><h2>Surfaces</h2></div.sec-head>
+  <p>One line: what the user opens in a browser.</p>
+  <table>
+    <thead><tr><th>Route</th><th>Surface</th><th>Owns</th></tr></thead>
+    <tbody> for each surface, a row </tbody>
+  </table>
+</section>
+
+<section>                              ← 02 Component tree
+  <div.sec-head><span.num>02</span><h2>Component tree</h2></div.sec-head>
+  <div.diagram>
+    <pre>
+      <App>
+        <TopBar user=... onSearch=... />
+        <Main>
+          <Sidebar activeRoute=... />
+          <Outlet>  ← each route's component here
+        </Main>
+      </App>
+    </pre>
+  </div.diagram>
+  <p class=caption>Tree only — no props, no state, no logic. State model is in the next section.</p>
+</section>
+
+<section>                              ← 03 State model
+  <div.sec-head><span.num>03</span><h2>State model</h2></div.sec-head>
+  <table>
+    <thead><tr><th>State</th><th>Lives in</th><th>Optimistic?</th><th>TTL</th></tr></thead>
+    <tbody>
+      for each meaningful piece of state:
+      <tr><td>{state}</td><td>{server / URL / component / cache}</td><td>{yes / no}</td><td>{forever / session / 5min}</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Server of truth:</strong> {one line}</p>
+  <p><strong>Cache invalidation:</strong> {when does the client re-fetch}</p>
+</section>
+
+<section>                              ← 04 Mockups
+  <div.sec-head><span.num>04</span><h2>Mockups</h2></div.sec-head>
+  <p>Not pixel-final — enough to show layout, hierarchy, and the design tokens in use.</p>
+  <div.mocks> for each of: default state, empty state, error state, key interaction
+    <div.mock>
+      <div.mock-label>{STATE NAME}</div.mock-label>
+      <div.mock-body>
+        ...real HTML/CSS using the design system classes...
+        (cards: .card-mock; comments: .comment / .avatar; composer: .composer; etc.)
+      </div.mock-body>
+    </div.mock>
+  </div.mocks>
+</section>
+
+<section>                              ← 05 Interactions
+  <div.sec-head><span.num>05</span><h2>Interactions</h2></div.sec-head>
+  <table>
+    <thead><tr><th>Trigger</th><th>Result</th><th>Loading?</th><th>Error?</th></tr></thead>
+    <tbody> for each meaningful interaction </tbody>
+  </table>
+</section>
+
+<section>                              ← 06 Design tokens
+  <div.sec-head><span.num>06</span><h2>Design tokens</h2></div.sec-head>
+  <p>The CSS variables from spec-style.css in use. Add new ones here if needed.</p>
+  <table>
+    <thead><tr><th>Token</th><th>Value</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td>--ivory</td><td>#FAF9F5</td><td>page background</td></tr>
+      <tr><td>--slate</td><td>#141413</td><td>primary text</td></tr>
+      <tr><td>--clay</td><td>#D97757</td><td>accent, primary buttons, focus</td></tr>
+      ...
+    </tbody>
+  </table>
+</section>
+
+<section>                              ← 07 Key code
+  <div.sec-head><span.num>07</span><h2>Key code</h2></div.sec-head>
+  <p>The two pieces most likely to be done wrong — the data hook and the optimistic-mutation reconciler, usually.</p>
+  <div.code-block> for each file
+    <div.file-label>apps/web/src/hooks/useTasks.ts</div.file-label>
+    <div.code><pre>{real code, not pseudocode}</pre></div.code>
+  </div.code-block>
+</section>
+
+<section>                              ← 08 Risks
+  <div.sec-head><span.num>08</span><h2>Risks & mitigations</h2></div.sec-head>
+  <div.risks>
+    <div.row>
+      <div.cell.head>Risk</div.cell.head>
+      <div.cell.head>Severity</div.cell.head>
+      <div.cell.head>Mitigation</div.cell.head>
+    </div.row>
+    for each risk:
+    <div.row>
+      <div.cell>{concrete failure mode}</div.cell>
+      <div.cell><span.sev.high>HIGH</span.sev></div.cell>
+      <div.cell>{concrete mitigation}</div.cell>
+    </div.row>
+  </div.risks>
+</section>
+
+<section>                              ← 09 Open questions
+  <div.sec-head><span.num>09</span><h2>Open questions</h2></div.sec-head>
+  <div.open-q>...same styling as ux-journey...</div.open-q>
+</section>
 ```
 
-If a component's state location isn't obvious, that's a design smell — flag it.
+## Hard rules
 
-### 5. State model
-Table. Columns: state name | location | lifecycle | who reads | who writes.
-
-If state is server-of-truth, say so explicitly. If it's optimistic, say so explicitly. The reader should never have to guess.
-
-### 6. Mockups
-The screen states from the UX-journey, in HTML/CSS. Inline, no images. Each mockup has:
-- A short caption (1 line)
-- The HTML/CSS to render it
-- Notes on what changes between states (hover, focus, error, etc.)
-
-The minimum: default, empty, loading, error, success. Add per-screen if the design has more.
-
-### 7. Key interactions
-Numbered list. Each item: trigger → result. Concrete, observable.
-
-Bad: *"The user can interact with tasks."*
-Good: *"Click on a task card → task detail panel slides in from the right (200ms ease-out). Clicking outside or pressing Esc dismisses it. The panel traps focus while open."*
-
-### 8. Design tokens
-Section. List the tokens this build introduces or uses heavily:
-- Colors: `--accent: #4F46E5` (existing)
-- Spacing: `--space-2: 8px` (existing), `--space-card: 16px` (new)
-- Typography: `--font-display: Inter, system-ui` (existing)
-- Radius: `--radius-card: 12px` (new)
-
-If a build hardcodes a value that should be a token, the spec must call that out: *"Note: this build uses `#4F46E5` directly in two places. Promote to `--accent-primary` before merging."*
-
-### 9. Accessibility baseline
-Bullet list. The a11y commitments this build makes:
-- Keyboard nav: every interactive element reachable via Tab; Esc closes modals; arrow keys move through lists
-- Screen reader: live regions for async updates, `aria-label` on icon-only buttons, focus announcement on route change
-- Contrast: meets WCAG AA on all text and interactive states
-- Focus indicators: visible on all focusable elements; never `outline: none` without a replacement
-
-If a build can't meet one of these, it goes in Open questions, not in this section as a quiet omission.
-
-### 10. Risks & mitigations
-Concrete failure modes. *"If the WebSocket disconnects, the comment thread falls back to polling at 30s intervals and shows a 'reconnecting...' banner."* Not categories.
-
-### 11. Open questions
-What the LLM couldn't decide. Folds into the open-questions loop.
-
----
-
-## Voice rules
-
-- Concrete artifacts (files, components, tokens) beat prose
-- Every state has a home — local, url, server, cache. Pick one.
-- Mockups are HTML, not images
-- A11y is a section, not an afterthought
-- If a section could apply to any app, rewrite it
+- **State table is the heart of this spec.** If you can't fill the four columns (lives in / optimistic / TTL) for every state, the spec isn't ready.
+- **Mockups use real CSS classes from the stylesheet.** Cards use `.card-mock`, comments use `.comment` / `.avatar`, etc. Don't re-invent the wheel.
+- **Component tree** is a tree, not a network diagram. Just the components, indented. No props shown in the tree — props go in the State model table.
+- **Design tokens** are always CSS variables, not hardcoded values. If you find yourself writing `#D97757` anywhere, replace with `var(--clay)`.
+- **No marketing copy.** The mockup is the system, not the system advertised.
+- **Numbers in the eyebrow/summary match the same hue rules** as the rest of the design system — accent values use `.v.accent`.

@@ -1,105 +1,131 @@
-# Architecture template
+# architecture.md — section skeleton for `architecture.html`
 
-**Use when:** every build.
-**Sends third** in the final review.
-**Audience:** the engineer who needs to understand the system shape before reading the code spec.
+Sent third in the Telegram review. System context, components, data flow, deployment, state, decisions.
 
----
+The produced HTML uses the design system in `spec-style.css` (ivory bg, slate text, clay accent, oat chips, olive success). Inline the CSS in a `<style>` block — the file is self-contained.
 
-## Section skeleton
-
-### 1. Title strip
-`<Architecture> · <build-name>`
-
-### 2. Prompt
-Verbatim copy of the original ask.
-
-### 3. Surfaces touched
-Bullet list of services, packages, or infrastructure components this build changes or creates. One line per item.
-
-Example:
-- `services/api` (modified — adds `comments.create` handler)
-- `services/realtime` (new — WebSocket fan-out for comments)
-- `packages/db` (modified — adds `comments` and `comment_reads` tables)
-- `packages/notify` (modified — handles @mention trigger)
-- `infra/postgres` (modified — new migration 0042)
-
-### 4. System context
-ASCII diagram showing the new build in relation to the rest of the system. One box per service, arrows for data flow. Trust boundaries marked with a dashed line and a `--- trust boundary ---` label.
+## Required structure
 
 ```
-[User browser]
-     │ HTTPS
-     ▼
-[Edge LB] ─────────────────── trust boundary ───────────────────
-     │
-     ▼
-[API service] ◄─── polls ───> [Realtime service]
-     │                              │
-     │ SQL                          │ WebSocket
-     ▼                              ▼
-[Postgres]                    [Browser]
-```
+<header.page-head>
+  <div.eyebrow>ARCHITECTURE · {build-name}</div.eyebrow>
+  <h1>{System summary — one sentence, what it is and isn't}</h1>
+  <div.prompt-box>...original ask...</div.prompt-box>
+</header.page-head>
 
-The reader should be able to redraw this on a whiteboard. If they can't, the diagram is too detailed.
+<div.summary>                          ← 4 stat cells
+  runtime · storage · external services · trust boundary
+</div.summary>
 
-### 5. Components
-Table. Columns: component | responsibility | interface | owns.
-
-- **responsibility** — one sentence. What is this thing *for*?
-- **interface** — how other components talk to it. Be specific: `tRPC router`, `pg pool`, `S3 GET`, `webhook POST`.
-- **owns** — what data does this thing own? Be specific: `task_comments rows`, `read cursors per (user, task)`, not "comment data."
-
-### 6. Data flow
-The critical path through the system. ASCII diagram. Two conventions:
-- **Solid line** — synchronous request/response
-- **Dashed line** — async, fire-and-forget, or eventual
-
-```
-[User] --click--> [Composer]
-                     │ POST /comments.create
-                     ▼
-                 [API] ──── SQL INSERT ──> [Postgres]
+<section>                              ← 01 System context
+  <div.sec-head><span.num>01</span><h2>System context</h2></div.sec-head>
+  <p>Where this system sits in the world. What calls it, what it calls, who can reach it.</p>
+  <div.diagram>
+    <pre>
+    Users
+       │ HTTPS
+       ▼
+   ┌───────┐    ┌──────────┐    ┌────────────┐
+   │ Edge  │───▶│  API     │───▶│  Postgres  │
+   │ (TLS) │    │ (Node)   │    │  (primary) │
+   └───────┘    └────┬─────┘    └────────────┘
                      │
-                     │ enqueue
                      ▼
-                 [Realtime bus] ── broadcast ──> [Other clients]
+                 ┌────────┐
+                 │ Worker │──▶ {external service}
+                 └────────┘
+    </pre>
+  </div.diagram>
+  <p class=caption>Boxes are processes. Arrows are calls. Solid = sync, dashed = async (use -- or ~~ in ASCII to convey).</p>
+</section>
+
+<section>                              ← 02 Components
+  <div.sec-head><span.num>02</span><h2>Components</h2></div.sec-head>
+  <p>Each component is a deployable unit (or a clear cluster of units) with a single responsibility.</p>
+  <table>
+    <thead><tr><th>Component</th><th>Responsibility</th><th>Interface</th><th>Owns</th></tr></thead>
+    <tbody> for each component, one row </tbody>
+  </table>
+</section>
+
+<section>                              ← 03 Data flow
+  <div.sec-head><span.num>03</span><h2>Data flow</h2></div.sec-head>
+  <p>The one or two most important flows in the system, end-to-end. (Don't draw all flows — pick the load-bearing ones.)</p>
+  <div.diagram>
+    <pre>
+    [client]                    [api]                     [db]
+       │                           │                         │
+       │  POST /tasks              │                         │
+       │──────────────────────────▶│                         │
+       │                           │  INSERT INTO tasks      │
+       │                           │────────────────────────▶│
+       │                           │                         │
+       │                           │  ◀── 201 + row ────────│
+       │  ◀───── 201 + task ───────│                         │
+       │                           │                         │
+    </pre>
+  </div.diagram>
+  <p class=caption>Solid arrows = request/response. Dashes = internal DB calls. Mark async (dashed in real life) clearly.</p>
+</section>
+
+<section>                              ← 04 State
+  <div.sec-head><span.num>04</span><h2>State</h2></div.sec-head>
+  <p>Where state lives, who reads, who writes, how it expires.</p>
+  <table>
+    <thead><tr><th>State</th><th>Location</th><th>Readers</th><th>Writers</th><th>Expiry</th></tr></thead>
+    <tbody>...</tbody>
+  </table>
+</section>
+
+<section>                              ← 05 Deployment
+  <div.sec-head><span.num>05</span><h2>Deployment & trust boundaries</h2></div.sec-head>
+  <p>How this ships, where it runs, what the network looks like.</p>
+  <div.diagram>
+    <pre>
+    {internet}
+        │  TLS
+        ▼
+    {edge proxy, e.g. fly.io / caddy / cloudflare}
+        │  mTLS
+        ▼
+    {private network}
+       ├── api (3 replicas)
+       ├── worker (1 replica)
+       └── postgres (managed, single primary + read replica)
+    </pre>
+  </div.diagram>
+  <p><strong>Trust boundary:</strong> {one line on where untrusted input stops being trusted}</p>
+  <p><strong>Single box deployable?</strong> {yes / no, and why}</p>
+</section>
+
+<section>                              ← 06 Decisions
+  <div.sec-head><span.num>06</span><h2>Decisions</h2></div.sec-head>
+  <p>Tradeoffs that were weighed, alternatives that were rejected, with reasons.</p>
+  <table>
+    <thead><tr><th>Decision</th><th>Chose</th><th>Rejected</th><th>Why</th></tr></thead>
+    <tbody>
+      for each load-bearing decision, one row.
+      Example: <tr><td>Persistence</td><td>Postgres</td><td>SQLite</td><td>Need concurrent writes; SQLite is fine for v1 but breaks the moment we add a worker.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>                              ← 07 Risks
+  <div.sec-head><span.num>07</span><h2>Risks & mitigations</h2></div.sec-head>
+  <div.risks>...same styling as frontend...</div.risks>
+</section>
+
+<section>                              ← 08 Open questions
+  <div.sec-head><span.num>08</span><h2>Open questions</h2></div.sec-head>
+  <div.open-q>...</div.open-q>
+</section>
 ```
 
-If a flow has more than ~10 nodes, break it into sub-flows.
+## Hard rules
 
-### 7. Deployment & trust boundaries
-- Where does this build run? (existing service / new service / serverless / edge)
-- What trust boundary does it cross? (user → API = untrusted; service → DB = trusted internal)
-- What credentials does it need? (DB connection string, API keys — and from where)
-- What does it depend on that's external? (third-party APIs, S3, etc.) What happens when those are down?
-
-### 8. State
-What state does this system hold? Where? For how long?
-
-Table: state | location | TTL | read by | written by | expiry
-
-If a state has no clear expiry, that's an open question.
-
-### 9. Decisions
-This section is **explicit tradeoffs that were considered and rejected**. Format:
-
-- *Considered: a single Postgres instance for everything. Rejected: comment realtime fan-out at scale would saturate the primary. Chose: separate read replicas for fan-out, with eventual consistency on read cursors.*
-
-If the build is straightforward and there were no interesting tradeoffs, this section is *"No significant decisions — straightforward application of existing patterns."* Don't invent tradeoffs.
-
-### 10. Risks & mitigations
-Concrete failure modes with concrete responses. Categories are not acceptable here.
-
-### 11. Open questions
-Folded into the open-questions loop.
-
----
-
-## Voice rules
-
-- Diagrams in ASCII, not images. The reader can copy-paste these into a doc.
-- Every component has a *responsibility* (verb phrase), *interface* (concrete protocol), and *owns* (specific data)
-- State has a home, a TTL, and an expiry
-- Decisions section is honest — empty is fine, invented is bad
-- If a section is true of any system, it's not specific enough
+- **System context is ASCII only.** Use box-drawing characters (`┌ ─ ┐ │ └ ┘ ┬ ┴ ├ ┤ ┼`) or simple `<pre>` boxes. The reader can copy-paste it into a Slack message and it stays readable.
+- **Data flow** shows ONE flow per diagram. Multiple flows = multiple `<div.diagram>` blocks. Don't try to draw the whole system in one picture.
+- **Components table** has 4 columns: what it does, how you talk to it, what data it owns. If a row is missing any of these, the component isn't well-defined.
+- **State table** has 5 columns: name, location, readers, writers, expiry. Every column filled.
+- **Decisions** are specific. "We picked Postgres" is a decision. "We picked the right tool" is not.
+- **Trust boundary** is one sentence. Where does untrusted input stop being trusted? (e.g. "at the API edge — all input is schema-validated before any handler runs.")
