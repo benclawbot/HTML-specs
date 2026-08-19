@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/html-specs-banner.svg" alt="HTML Specs" width="100%" />
+</p>
+
 # HTML-specs
 
 > One idea in. Three or four HTML files out. Then the build starts.
