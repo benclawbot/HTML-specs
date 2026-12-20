@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/html-specs-banner.svg" alt="HTML Specs" width="100%" />
+  <img src="assets/project-house-hero.webp" alt="HTML Specs" width="100%" />
 </p>
 
 # HTML-specs
