@@ -13,7 +13,7 @@
     "test:e2e": "node tests/e2e.test.mjs"
   },
   "dependencies": {
-    "dotenv": "^16.4.5"
+    "dotenv": "^18.0.10"
   },
   "engines": {
     "node": ">=22.0.0"
